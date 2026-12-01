@@ -11,10 +11,35 @@ import (
 )
 
 type CitationRef struct {
-	Number     int   `json:"number"`
-	ChunkID    int64 `json:"chunk_id"`
-	Generation int64 `json:"generation"`
+	Number     int           `json:"number"`
+	ChunkID    int64         `json:"chunk_id"`
+	Generation int64         `json:"generation"`
+	Span       *citationSpan `json:"span,omitempty"`
 }
+
+// Span is absent on citations created before passage-level grounding.
+type citationSpan struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
+}
+
+func (ref CitationRef) passage(e Evidence) (Evidence, bool) {
+	if e.Generation != ref.Generation {
+		return Evidence{}, false
+	}
+	if ref.Span == nil {
+		return e, true
+	}
+	start, end := ref.Span.Start, ref.Span.End
+	chars := []rune(e.Text)
+	if start < e.Start || end > e.End || end <= start || end-e.Start > len(chars) {
+		return Evidence{}, false
+	}
+	e.Text = string(chars[start-e.Start : end-e.Start])
+	e.Start, e.End = start, end
+	return e, true
+}
+
 type Citation struct {
 	Number int `json:"number"`
 	Evidence
@@ -38,7 +63,7 @@ func (s *Server) verifyReferences(ctx context.Context, u User, agent int64, text
 		if err != nil {
 			return "", nil, "", err
 		}
-		if e.Generation == ref.Generation {
+		if e, ok := ref.passage(e); ok {
 			available[ref.Number] = e
 		}
 	}
@@ -67,14 +92,14 @@ func (s *Server) verifyReferences(ctx context.Context, u User, agent int64, text
 func candidateRefs(hits []Evidence) []CitationRef {
 	refs := []CitationRef{}
 	for i, e := range hits {
-		refs = append(refs, CitationRef{i + 1, e.ID, e.Generation})
+		refs = append(refs, CitationRef{i + 1, e.ID, e.Generation, &citationSpan{e.Start, e.End}})
 	}
 	return refs
 }
 func citationRefs(citations []Citation) []CitationRef {
 	refs := []CitationRef{}
 	for _, c := range citations {
-		refs = append(refs, CitationRef{c.Number, c.ID, c.Generation})
+		refs = append(refs, CitationRef{c.Number, c.ID, c.Generation, &citationSpan{c.Start, c.End}})
 	}
 	return refs
 }
@@ -102,11 +127,11 @@ func (s *Server) citationSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	found := false
-	var gen int64
+	var saved CitationRef
 	for _, ref := range m.Refs {
 		if ref.ChunkID == chunk {
 			found = true
-			gen = ref.Generation
+			saved = ref
 			break
 		}
 	}
@@ -115,12 +140,17 @@ func (s *Server) citationSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e, err := s.authorizedEvidence(r.Context(), u, c.AgentID, chunk)
-	if errors.Is(err, sql.ErrNoRows) || err == nil && e.Generation != gen {
+	if errors.Is(err, sql.ErrNoRows) {
 		s.fail(w, r, invisible())
 		return
 	}
 	if err != nil {
 		s.fail(w, r, err)
+		return
+	}
+	e, ok := saved.passage(e)
+	if !ok {
+		s.fail(w, r, invisible())
 		return
 	}
 	var text string

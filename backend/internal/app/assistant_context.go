@@ -91,6 +91,9 @@ func (s *Server) searchAssistantKnowledge(ctx context.Context, u User, agentID i
 		result.Notice = "资料查询暂不可用；本轮可以继续梳理问题，但未核实校方规定和维修时限。"
 		return result
 	}
+	for i := range hits {
+		hits[i] = focusPassage(hits[i], query)
+	}
 	result.Hits = hits
 	result.State = "empty"
 	if len(hits) > 0 {
