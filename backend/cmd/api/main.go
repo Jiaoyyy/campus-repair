@@ -56,9 +56,9 @@ func main() {
 	} else {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		var applied int
-		err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations WHERE version BETWEEN 1 AND 10").Scan(&applied)
+		err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations WHERE version BETWEEN 1 AND 11").Scan(&applied)
 		cancel()
-		if err != nil || applied != 10 {
+		if err != nil || applied != 11 {
 			log.Fatal("database schema is not prepared; run api migrate with initialization credentials")
 		}
 	}

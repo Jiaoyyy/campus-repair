@@ -14,7 +14,7 @@ API = {
         "schema_migrations", "organizations", "users", "technician_categories",
         "agents", "agent_materials", "agent_skills", "agent_tools", "skills",
         "sessions", "conversations", "messages", "message_skill_runs",
-        "assistant_business_results", "repair_drafts", "idempotency_records",
+        "assistant_business_results", "repair_drafts", "requester_places", "idempotency_records",
         "audit_events", "work_orders", "work_order_events", "repair_records",
         "work_order_recurrences", "work_order_visit_context", "work_order_visits",
         "work_order_media", "knowledge_materials", "knowledge_chunks", "index_jobs",
@@ -22,19 +22,19 @@ API = {
     "INSERT": (
         "agent_materials", "agent_skills", "agent_tools", "audit_events",
         "sessions", "conversations", "messages", "message_skill_runs",
-        "assistant_business_results", "repair_drafts", "idempotency_records",
+        "assistant_business_results", "repair_drafts", "requester_places", "idempotency_records",
         "work_orders", "work_order_events", "repair_records", "work_order_recurrences",
         "work_order_visit_context", "work_order_visits", "work_order_media",
         "knowledge_materials", "index_jobs",
     ),
     "UPDATE": (
         "agents", "skills", "conversations", "messages", "repair_drafts",
-        "idempotency_records", "work_orders", "work_order_visit_context",
+        "requester_places", "idempotency_records", "work_orders", "work_order_visit_context",
         "work_order_visits", "knowledge_materials",
     ),
     # MySQL requires a write privilege for the row lock when serializing bookings.
     "UPDATE (id)": ("users",),
-    "DELETE": ("agent_materials", "agent_skills", "agent_tools", "sessions", "idempotency_records"),
+    "DELETE": ("agent_materials", "agent_skills", "agent_tools", "sessions", "requester_places", "idempotency_records"),
 }
 
 INDEX = {
@@ -141,8 +141,8 @@ def main():
     database = root_sql("SELECT DATABASE();", "identifying the project database")
     if not re.fullmatch(r"[A-Za-z0-9_]+", database):
         raise SystemExit("Database name must contain only letters, digits, or underscores")
-    applied = root_sql("SELECT COUNT(*) FROM schema_migrations WHERE version BETWEEN 1 AND 10;", "checking the migration")
-    if applied != "10":
+    applied = root_sql("SELECT COUNT(*) FROM schema_migrations WHERE version BETWEEN 1 AND 11;", "checking the migration")
+    if applied != "11":
         raise SystemExit("Run the target version's api migrate command before provisioning database roles")
     for user in POLICIES:
         # A localhost or more specific host entry could silently select a different account.

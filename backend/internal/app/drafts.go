@@ -155,6 +155,9 @@ func draftIntent(role, input string, active bool) bool {
 	if role != "requester" {
 		return false
 	}
+	if placeReport(input, "我的宿舍") || (possiblePlaceReport.MatchString(input) && declaredDormLocation(input) != "") {
+		return true
+	}
 	for _, v := range []string{"帮我报修", "我要报修", "想报修", "报个修", "帮忙报修", "提交报修", "新建报修", "报修一下"} {
 		if strings.Contains(input, v) {
 			return true

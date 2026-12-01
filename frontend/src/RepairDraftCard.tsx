@@ -11,8 +11,8 @@ import type { SelectedMedia } from './OrderMedia';
 type Fields = Pick<RepairDraft, 'category' | 'location' | 'description'>;
 const fields = (d: Fields): Fields => ({ category: d.category, location: d.location, description: d.description });
 const same = (a: Fields, b: Fields) => a.category === b.category && a.location === b.location && a.description === b.description;
-export function RepairDraftCard({ draft, disabled, onChange, onDirtyChange, onBusyChange, onOpen }: {
- draft: RepairDraft; disabled: boolean; onChange: (d: RepairDraft) => void; onDirtyChange: (v: boolean) => void; onBusyChange: (v: boolean) => void; onOpen: (id: number) => void;
+export function RepairDraftCard({ draft, disabled, confirmedLocation, onSavePlace, onChange, onDirtyChange, onBusyChange, onOpen }: {
+ confirmedLocation?: string; onSavePlace: (location: string) => void; draft: RepairDraft; disabled: boolean; onChange: (d: RepairDraft) => void; onDirtyChange: (v: boolean) => void; onBusyChange: (v: boolean) => void; onOpen: (id: number) => void;
 }) {
  const [input, setInput] = useState<Fields>(() => fields(draft)), [saved, setSaved] = useState(draft);
  const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -20,8 +20,10 @@ export function RepairDraftCard({ draft, disabled, onChange, onDirtyChange, onBu
  const [mediaStatus, setMediaStatus] = useState('');
  const feedback = useActionFeedback();
  const lock = useRef(false);
+ const editedLocation = useRef(false);
  const dirty = saved.status === 'active' && !same(input, fields(saved));
  useEffect(() => { setSaved(draft); setInput(fields(draft)); }, [draft]);
+ useEffect(() => { if (!editedLocation.current && confirmedLocation && !draft.location && draft.status === 'active') setInput(v => v.location ? v : { ...v, location: confirmedLocation }); }, [confirmedLocation, draft]);
  useEffect(() => { onDirtyChange(dirty || (saved.status === 'active' && files.length > 0)); return () => onDirtyChange(false); }, [dirty, saved.status, files.length, onDirtyChange]);
  const path = `/api/conversations/${saved.conversation_id}/drafts/${saved.message_id}`;
  const valid = !!input.category && !!input.location.trim() && !!input.description.trim() && [...input.location].length <= 200 && [...input.description].length <= 2000;
@@ -67,7 +69,8 @@ export function RepairDraftCard({ draft, disabled, onChange, onDirtyChange, onBu
   <p className="muted">核对信息后确认提交，管理员收到工单后会进行审核。</p>
   <form onSubmit={e => e.preventDefault()}><fieldset disabled={busy || disabled}>
    <label>故障类别<Select aria-label="故障类别" value={input.category} onChange={e => setInput(v => ({ ...v, category: e.target.value }))}><option value="">请选择类别</option>{Object.entries(categoryNames).map(([k, v]) => <option value={k} key={k}>{v}</option>)}</Select></label>
-   <label>具体位置<input aria-label="具体位置" value={input.location} onChange={e => setInput(v => ({ ...v, location: e.target.value }))} maxLength={400} placeholder="例如：三号楼201"/></label>
+   <label>具体位置<input aria-label="具体位置" value={input.location} onChange={e => { editedLocation.current = true; setInput(v => ({ ...v, location: e.target.value })); }} maxLength={400} placeholder="例如：三号楼201"/></label>
+   {input.location.trim() && <button type="button" onClick={() => onSavePlace(input.location.trim())}>记为常用地点</button>}
    <label>故障描述<textarea aria-label="故障描述" rows={3} value={input.description} onChange={e => setInput(v => ({ ...v, description: e.target.value }))} maxLength={4000} placeholder="请描述故障现象"/></label>
    <p className="field-help">位置 {[...input.location].length}/200 字 · 描述 {[...input.description].length}/2000 字{dirty ? ' · 有未保存的修改' : ''}</p>
    {!valid && <p className="field-help">请补齐类别、位置与故障描述，并确认字数在限制内。</p>}

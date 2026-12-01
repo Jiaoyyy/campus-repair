@@ -219,6 +219,16 @@ func (s *Server) messageStream(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	var remembered *savedPlace
+	if u.Role == "requester" && possiblePlaceReport.MatchString(input.Content) {
+		places, readErr := s.savedPlaces(r.Context(), u)
+		if readErr != nil {
+			s.fail(w, r, readErr)
+			return
+		}
+		remembered = reportedPlace(input.Content, places)
+	}
+	startDraft := remembered != nil || draftIntent(u.Role, input.Content, false)
 	toolName, toolArguments := mcpIntent(u.Role, input.Content)
 	previousResult, queryErr := s.lastBusinessResult(r.Context(), u, c.ID)
 	if queryErr != nil {
@@ -257,7 +267,7 @@ func (s *Server) messageStream(w http.ResponseWriter, r *http.Request) {
 			toolName, toolArguments = followupMCPIntent(u.Role, input.Content, []chatMessage{{Role: "user", Content: last}})
 		}
 	}
-	if intent := analysisIntent(input.Content); intent != "" && !draftIntent(u.Role, input.Content, false) {
+	if intent := analysisIntent(input.Content); intent != "" && !startDraft {
 		q := OrderQuery{Queue: "all", Analysis: intent}
 		q = groundAnalysisQuery(q, input.Content, previousResult)
 		toolName, toolArguments = MCPQueryOrders, q
@@ -271,7 +281,7 @@ func (s *Server) messageStream(w http.ResponseWriter, r *http.Request) {
 		toolArguments = nil
 		clarification = false
 	}
-	if draftIntent(u.Role, input.Content, false) && !writeRequested {
+	if startDraft && !writeRequested {
 		toolName, toolArguments, queryHint = "", nil, ""
 	}
 	if queryHint != "" {
@@ -436,8 +446,23 @@ func (s *Server) messageStream(w http.ResponseWriter, r *http.Request) {
 		terminate("store_unavailable", "草稿暂不可用，请重新读取对话")
 		return
 	}
+	if remembered != nil && implicitDormReport(input.Content) && !implicitDormContext(previous, turn.History) {
+		remembered = nil
+	}
+	// The answer to "where?" may contain only the saved alias.
+	if previous != nil && previous.Location == "" && remembered == nil && u.Role == "requester" && !possiblePlaceReport.MatchString(input.Content) {
+		places, readErr := s.savedPlaces(ctx, u)
+		if readErr != nil {
+			terminate("store_unavailable", "常用地点读取失败，请重试")
+			return
+		}
+		remembered = exactPlaceReply(input.Content, places)
+	}
 	skillClarification := false
 	skillInput := input.Content
+	if remembered != nil {
+		skillInput = "帮我报修 " + skillInput
+	}
 	wantsFollowup := u.Role == "requester" && (previousResult != nil && previousResult.Kind == requesterFollowupKind ||
 		containsAny(input.Content, "复发", "又坏", "又漏", "又不", "还是不", "没修好", "未解决", "确认已解决", "帮我确认", "已经恢复", "帮我结单"))
 	if wantsFollowup {
@@ -482,7 +507,7 @@ func (s *Server) messageStream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	categoryChoice := clarification && (previousResult == nil || containsAny(input.Content, "哪些类别", "哪些类型", "哪些种类"))
-	if !focusedReview && reviewHint == "" && g.configured() && !technicianDay && !technicianPendingReport && !directCount && !categoryChoice && worklist == "" && !paging && !plainGreeting && !skillClarification && !writeRequested && (wantsFollowup || !draftIntent(u.Role, input.Content, false)) {
+	if !focusedReview && reviewHint == "" && g.configured() && !technicianDay && !technicianPendingReport && !directCount && !categoryChoice && worklist == "" && !paging && !plainGreeting && !skillClarification && !writeRequested && (wantsFollowup || !startDraft) {
 		var bindingErr error
 		bindings, bindingErr = s.semanticBindings(ctx, c.AgentID)
 		if bindingErr != nil {
@@ -864,7 +889,7 @@ func (s *Server) messageStream(w http.ResponseWriter, r *http.Request) {
 		_ = writeSSE(w, "done", map[string]any{"skill": turn.Skill, "message_id": turn.MessageID, "answer": answer, "citations": []Citation{}, "warning": "", "business": turn.Business, "tool": toolName})
 		return
 	}
-	if turn.Skill != nil && turn.Skill.ID == "repair_intake" || draftIntent(u.Role, input.Content, previous != nil) {
+	if turn.Skill != nil && turn.Skill.ID == "repair_intake" || remembered != nil || draftIntent(u.Role, input.Content, previous != nil) {
 		if writeSSE(w, "phase", map[string]string{"message": "正在整理报修字段…"}) != nil {
 			return
 		}
@@ -894,11 +919,24 @@ func (s *Server) messageStream(w http.ResponseWriter, r *http.Request) {
 			terminate("draft_unavailable", "报修信息未能整理，请重新提问或使用人工报修；原草稿仍保留")
 			return
 		}
+		placeSource := ""
+		if draftResult.Fields.Location == "" {
+			draftResult.Fields.Location = declaredDormLocation(input.Content)
+		}
+		// The current report explicitly identified a single saved place. A prior
+		// draft can contain a different address; the current reference takes precedence.
+		if remembered != nil {
+			draftResult.Fields.Location = remembered.Location
+			placeSource = "本次地点取自已保存的“" + remembered.Alias + "”，可在草稿中修改。"
+		}
 		fields := draftResult.Fields
 		// Unchanged extraction leaves the existing editable draft in place.
 		if previous == nil || fields != previous.Input || draftIntent(u.Role, input.Content, false) {
 			advice, citations := s.draftAdvice(ctx, u, c.AgentID, draftResult, hits, previous == nil || containsAny(input.Content, "冒烟", "火花", "漏电", "触电"))
 			draftAnswer := strings.TrimSpace(advice + "\n\n" + draftFollowUp(draftResult))
+			if placeSource != "" {
+				draftAnswer = strings.TrimSpace(placeSource + "\n\n" + draftAnswer)
+			}
 			if draftAnswer == "" {
 				draftAnswer = "可以核对下方草稿后提交。"
 			}
