@@ -23,3 +23,6 @@ __pycache__/
 *.pyc
 
 !backend/internal/app/schema.sql
+
+# Local workspace handoff notes stay out of the repository.
+/handoff.md
