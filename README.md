@@ -8,7 +8,9 @@
 - **记忆与检索**　MySQL 保存用户确认过的地点，新会话可直接回填草稿。知识问答按 RRF 合并全文与向量检索结果，引用可定位到原文字符范围。
 - **可量化的优化**　真实网关小样本对照中，两种本人计数问法共测四次，优化前后均答对 4/4；每次模型调用从 2 次降至 0 次，保留 1 次授权查询。[逐题模拟基线与真实对照](docs/order-query-eval.md)
 
-[本地启动](#从零运行) · [宿舍记忆（15 秒）](docs/portfolio/memory.mp4) ／ [管理员派单（30 秒）](docs/portfolio/dispatch.mp4) ／ [知识引用（15 秒）](docs/portfolio/rag.mp4)
+本地一键部署：`python3 deploy/start.py` · [环境与登录说明](#从零运行)
+
+[宿舍记忆（15 秒）](docs/portfolio/memory.mp4) ／ [管理员派单（30 秒）](docs/portfolio/dispatch.mp4) ／ [知识引用（15 秒）](docs/portfolio/rag.mp4)
 
 ## 三段实际操作
 
@@ -57,18 +59,15 @@
 
 ## 从零运行
 
-首次在本机运行需要 Python 3 和 Docker Compose。已有配置可直接运行 `docker compose up --build -d`。
-
-在仓库根目录执行：
+安装并启动 Docker（Compose 2.24.4 或以上），准备 Python 3.9 或以上版本。在克隆好的仓库根目录执行一条命令：
 
 ```sh
-python3 apitest/setup_local.py
-docker compose up --build -d
+python3 deploy/start.py
 ```
 
-脚本只在 `.env` 不存在时生成独立随机密码、会话密钥与 MCP 调用密钥，文件权限为 600，不打印或覆盖凭据。也可复制 `.env.example` 并自行填写空变量；账号密码须为 12 至 72 字节，SESSION_SECRET 与 MCP_CALL_SECRET 均至少 32 字符。密码和密钥不得提交 Git。
+首次部署会生成本机 `.env`、构建镜像、初始化数据库与演示账号、配置三个服务的数据库权限并启动容器。看到“部署完成”后，打开脚本输出的地址，默认 [http://127.0.0.1:18087/](http://127.0.0.1:18087/)。可用下表中的账号登录；初始密码在本机 `.env` 对应变量中。
 
-打开 **http://127.0.0.1:18087**。首次初始化 MySQL 和账号可能需要几十秒；就绪检查为 http://127.0.0.1:18087/health/ready 。端口通过 `.env` 的 WEB_PORT 配置，当前仅绑定本机，公网部署在后续阶段进行。
+更新源码或修复启动错误后，重新运行同一条命令即可。脚本沿用当前 Compose 项目和数据卷，检查服务镜像并通过 Web 入口访问 `/health/ready`。若默认端口被占用，在本机 `.env` 中修改 `WEB_PORT` 再重试。常规报修和明确的工具查询可直接体验；生成式对话和向量检索分别需要配置下方的模型网关。
 
 | 账号 | 角色 | 本地密码变量 |
 | --- | --- | --- |
@@ -82,13 +81,7 @@ docker compose up --build -d
 
 在自己的 `.env` 查看密码，不在聊天或截图中展示。初始化是幂等的：重新配置种子密码不会覆盖已有账号密码，也不会复制或删除工单。两个组织只用于隔离测试。
 
-修改对话API时，在根目录 `.env` 设置 `CHAT_BASE_URL`、`CHAT_API_KEY`、`CHAT_MODEL`，然后执行 `docker compose up -d --no-build api worker mcp`。知识向量化使用独立的 `EMBEDDING_*` 参数。当前 `.env` 的 `COMPOSE_PROJECT_NAME` 沿用原18087项目名，以继续挂载现有数据卷。
-
-API、worker、MCP共用 `.env` 的 `BACKEND_IMAGE` 后端镜像，本机为 `campus-repair-api:local`；前端使用 `WEB_IMAGE`，本机为 `campus-repair-web:local`。更新后端请统一执行 `docker compose build api web`，再执行 `docker compose up -d --no-build api worker mcp web`，最后运行 `python3 apitest/verify_backend_deployment.py` 核对三服务的实际镜像ID。只检查ready不足以证明工具参数协议已更新。
-
-启用分服务数据库账号前，需要用目标镜像执行一次初始化，再应用 `compose.secure.yaml`。既有数据卷可原地升级。步骤、版本要求和回滚命令见 [数据库权限加固部署](docs/project-guide.md#数据库权限加固部署)。
-
-Docker 数据卷与 CampusClaw 完全分离。普通 `docker compose down` 和重建保留数据库；不要使用 `down -v`，它会删除数据卷。API、MySQL、Qdrant 不直接开放主机端口。
+修改模型配置时，在本机 `.env` 设置 `CHAT_BASE_URL`、`CHAT_API_KEY`、`CHAT_MODEL`；知识向量化使用独立的 `EMBEDDING_*` 参数。保存后再次运行 `python3 deploy/start.py`。现有环境请沿用原来的 `COMPOSE_PROJECT_NAME`。手动迁移、授权与回滚步骤见[数据库权限加固部署](docs/project-guide.md#数据库权限加固部署)。
 
 ## 开发与验证
 
