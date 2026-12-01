@@ -1,0 +1,14 @@
+[
+  {"id":"Q01","question":"我的报修还有多少单未结束？","query":{"queue":"active"},"orders":["lamp","pipe","info"]},
+  {"id":"Q02","question":"我的报修还有多少单待我处理？","query":{"queue":"action"},"orders":["info"]},
+  {"id":"Q03","question":"有哪些照明工单？","query":{"category":"lighting"},"orders":["lamp","info","cancelled"]},
+  {"id":"Q04","question":"其中待我补充的有几单？","after":"Q03","query":{"category":"lighting","status":"needs_info"},"orders":["info"]},
+  {"id":"Q05","question":"有哪些给排水工单？","query":{"category":"plumbing"},"orders":["pipe"]},
+  {"id":"Q06","question":"其中待我确认的有几单？","after":"Q05","query":{"category":"plumbing","status":"awaiting_confirmation"},"orders":[]},
+  {"id":"Q07","question":"哪些工单已取消？","query":{"status":"cancelled"},"orders":["cancelled"]},
+  {"id":"Q08","question":"有哪些空调工单？","query":{"category":"hvac"},"orders":[]},
+  {"id":"Q09","question":"查工单 {lamp}","query":{"number":"{lamp}"},"orders":["lamp"],"answer_contains":["{lamp}","待审核"]},
+  {"id":"Q10","question":"查工单 {peer}","query":{"number":"{peer}"},"orders":[]},
+  {"id":"Q11","question":"查工单 {foreign}","query":{"number":"{foreign}"},"orders":[]},
+  {"id":"Q12","question":"查工单 RP209901010000000000000000","query":{"number":"RP209901010000000000000000"},"orders":[]}
+]

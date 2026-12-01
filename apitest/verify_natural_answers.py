@@ -31,8 +31,8 @@ def sql(statement):
         raise RuntimeError('Isolated database query failed')
     return result.stdout.strip()
 
-def stream(token, cid, question):
-    req = urllib.request.Request(BASE+f'/api/conversations/{cid}/messages', data=json.dumps({'content':question}).encode(),
+def stream(token, cid, question, base=BASE):
+    req = urllib.request.Request(base+f'/api/conversations/{cid}/messages', data=json.dumps({'content':question}).encode(),
                                  headers={'Content-Type':'application/json','Authorization':'Bearer '+token})
     events = []
     with urllib.request.urlopen(req, timeout=30) as response:
