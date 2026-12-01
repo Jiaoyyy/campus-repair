@@ -18,9 +18,11 @@ export function dormCandidate(turns: Turn[], assistantIndex: number): string | u
   const here = address.exec(tail) ?? (/^[^，,。；;]{0,32}[，,。；;]\s*(?:我的)?(?:地址|地点|位置)(?:在|是|为)?[：: ]*/u.test(tail)
    ? address.exec(tail.replace(/^[^，,。；;]{0,32}[，,。；;]\s*(?:我的)?(?:地址|地点|位置)(?:在|是|为)?[：: ]*/u, '')) : null);
   const value = here?.[1];
+  const relativeRoom = /^(?:的)?(?:对面|楼上|楼下)/u;
+  if (here && relativeRoom.test(here.input.slice(here[0].length).trimStart())) return;
   if (value && !/或|还是|隔壁|旁边/.test(tail)) return value.trim();
   const draftLocation = turns[assistantIndex]?.draft?.location.trim();
-  if (draftLocation && /\d/.test(draftLocation) && tail.startsWith(draftLocation) && !/或|还是|隔壁|旁边/.test(tail)) return draftLocation;
+  if (draftLocation && /\d/.test(draftLocation) && tail.startsWith(draftLocation) && !relativeRoom.test(tail.slice(draftLocation.length).trimStart()) && !/或|还是|隔壁|旁边/.test(tail)) return draftLocation;
  }
  const prior = turns[assistantIndex - 3], prompt = turns[assistantIndex - 2];
  if (prior?.role === 'user' && prompt?.role === 'assistant' && personalDorm.test(prior.content)

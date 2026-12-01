@@ -10,7 +10,9 @@ for (const [text,expected] of [
  ['同学说我住梅园3栋402',undefined], ['我之前住梅园3栋402',undefined],
  ['我在梅园3栋402帮同学报修',undefined], ['梅园3栋402水管漏水',undefined],
  ['我住梅园3栋402隔壁',undefined], ['如果我住梅园3栋402',undefined],
- ['我宿舍漏水了',undefined],
+ ['我住梅园3栋402，楼上漏水了','梅园3栋402'],
+ ['我住梅园3栋402对面',undefined], ['我住梅园3栋402楼上',undefined],
+ ['我住梅园3栋402楼下',undefined], ['我宿舍漏水了',undefined],
 ]) assert.equal(dormCandidate([user(text),reply()],1),expected,text);
 const follow = (first,last) => dormCandidate([user(first),reply('在哪栋楼、哪个房间？'),user(last),reply()],3);
 assert.equal(follow('我宿舍漏水了','梅园3栋402'),'梅园3栋402');
