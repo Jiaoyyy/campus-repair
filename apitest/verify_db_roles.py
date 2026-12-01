@@ -64,7 +64,10 @@ def main():
     sql("mcp", "SELECT password_hash FROM users LIMIT 0;", False)
     sql("mcp", "UPDATE work_orders SET version=version WHERE FALSE;", False)
     sql("mcp", "UPDATE mcp_call_counts SET used=used WHERE FALSE;", True)
-    print("PASS: isolated runtime identities, secret boundaries and 10 SQL authorization checks")
+    sql("api", "SELECT id FROM requester_places LIMIT 0;", True)
+    sql("worker", "SELECT id FROM requester_places LIMIT 0;", False)
+    sql("mcp", "SELECT id FROM requester_places LIMIT 0;", False)
+    print("PASS: isolated runtime identities, secret boundaries and 13 SQL authorization checks")
 
 
 if __name__ == "__main__":

@@ -30,3 +30,9 @@ CREATE TABLE IF NOT EXISTS message_skill_runs (message_id BIGINT PRIMARY KEY, sk
 CREATE TABLE IF NOT EXISTS work_order_media (id BIGINT AUTO_INCREMENT PRIMARY KEY, work_order_id BIGINT NOT NULL, kind VARCHAR(8) NOT NULL, content_type VARCHAR(32) NOT NULL, content LONGBLOB NOT NULL, INDEX(work_order_id,id), FOREIGN KEY(work_order_id) REFERENCES work_orders(id));
 
 CREATE TABLE IF NOT EXISTS work_order_recurrences (work_order_id BIGINT PRIMARY KEY, source_order_id BIGINT NOT NULL, source_record_id BIGINT NOT NULL UNIQUE, FOREIGN KEY(work_order_id) REFERENCES work_orders(id), FOREIGN KEY(source_order_id) REFERENCES work_orders(id), FOREIGN KEY(source_record_id) REFERENCES repair_records(id), INDEX(source_order_id));
+
+CREATE TABLE IF NOT EXISTS requester_places (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, org_id BIGINT NOT NULL, user_id BIGINT NOT NULL,
+ alias VARCHAR(32) NOT NULL, location VARCHAR(200) NOT NULL, version BIGINT NOT NULL DEFAULT 1,
+ UNIQUE KEY (org_id,user_id,alias), FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(org_id) REFERENCES organizations(id)
+);
