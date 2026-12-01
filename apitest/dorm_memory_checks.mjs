@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { dormCandidate } from '../frontend/src/dorm-memory.ts';
+import { dormCandidate, isImplicitDormReport } from '../frontend/src/dorm-memory.ts';
 const user = content => ({ role: 'user', content });
 const reply = (content = '') => ({ role: 'assistant', content });
 for (const [text,expected] of [
@@ -18,3 +18,6 @@ const follow = (first,last) => dormCandidate([user(first),reply('在哪栋楼、
 assert.equal(follow('我宿舍漏水了','梅园3栋402'),'梅园3栋402');
 assert.equal(follow('同学宿舍漏水了','梅园3栋402'),undefined);
 console.log('PASS current declaration, multi-turn location and third-party exclusions');
+
+for (const text of ['宿舍灯坏了，帮我报修','寝室漏水了','帮我报修，宿舍空调不制冷']) assert.ok(isImplicitDormReport(text), text);
+for (const text of ['同学宿舍灯坏了','宿舍走廊灯坏了','宿舍三号楼502漏水了','宿舍灯坏了，在同学那里']) assert.ok(!isImplicitDormReport(text), text);

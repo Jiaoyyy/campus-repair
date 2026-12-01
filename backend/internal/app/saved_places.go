@@ -160,7 +160,7 @@ func exactPlaceReply(text string, places []savedPlace) *savedPlace {
 func reportedPlace(text string, places []savedPlace) *savedPlace {
 	var match *savedPlace
 	for i := range places {
-		if placeReport(text, places[i].Alias) {
+		if placeReport(text, places[i].Alias) || (places[i].Alias == "我的宿舍" && implicitDormReport(text)) {
 			if match != nil {
 				return nil
 			}
@@ -168,6 +168,23 @@ func reportedPlace(text string, places []savedPlace) *savedPlace {
 		}
 	}
 	return match
+}
+
+// Implicit ownership applies only to a direct fault report, never when learning an address.
+func implicitDormReport(text string) bool {
+	return placeReport(text, "宿舍") || placeReport(text, "寝室")
+}
+
+func implicitDormContext(previous *RepairDraft, history []chatMessage) bool {
+	if previous != nil {
+		return false
+	}
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].Role == "user" {
+			return !containsAny(history[i].Content, "同学", "朋友", "别人", "代报", "隔壁", "公共", "走廊", "楼道")
+		}
+	}
+	return true
 }
 
 const placeFault = "(?:漏水|渗水|积水|坏了|不亮|不制冷|不制热|不出热水|没热水|不通电|没电|停电|断电|跳闸|没反应|闪烁|打不开|断网|冒烟|漏电|松动)"

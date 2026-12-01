@@ -36,3 +36,8 @@ export function isOwnDormReport(text: string): boolean {
  return /^(?:帮我报修[，,：: ]*)?我(?:们)?的?(?:宿舍|寝室)/u.test(text.trim())
   && !otherOrUncertain.test(text) && !/隔壁|旁边|楼下|楼上|对面|公共|楼道|走廊|还是|或者/.test(text);
 }
+
+// Restore a saved dorm in an older empty draft for a simple, standalone report.
+export function isImplicitDormReport(text: string): boolean {
+ return /^(?:(?:帮我报修|我要报修|报修一下)[ ，,：:]*)?(?:宿舍|寝室)[里的 ，,：:]*(?:水龙头|洗手池|卫生间|厕所|水管|热水器|淋浴器|花洒|洗衣机|空调|灯具|灯|插座|门锁|窗户|网络|天花板)?(?:下面|上面|里面|一直|又|在|开始|突然|有点|好像)*(?:漏水|渗水|积水|坏了|不亮|不制冷|不制热|不出热水|没热水|不通电|没电|停电|断电|跳闸|没反应|闪烁|打不开|断网|冒烟|漏电|松动)(?:了|严重|怎么办|咋办|帮我报修|请帮我报修|[，,。！!？? ])*$/u.test(text.trim());
+}

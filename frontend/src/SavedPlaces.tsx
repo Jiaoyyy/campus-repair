@@ -56,7 +56,7 @@ export function SavedPlaces({ initialLocation, onClose }: { initialLocation: str
  </Drawer>;
 }
 
-export function DormMemorySuggestion({ location: supplied, useHere, onConfirmed }: { location: string; useHere: boolean; onConfirmed: (value:string) => void }) {
+export function DormMemorySuggestion({ location: supplied, savedOnly, useHere, onConfirmed }: { location: string; savedOnly: boolean; useHere: boolean; onConfirmed: (value:string) => void }) {
  const [location, setLocation] = useState(supplied);
  const [existing, setExisting] = useState<Place | null | undefined>(undefined);
  const [status, setStatus] = useState<'idle' | 'saved' | 'dismissed'>('idle');
@@ -68,13 +68,17 @@ export function DormMemorySuggestion({ location: supplied, useHere, onConfirmed 
   setExisting(undefined); setError('');
   list().then(async ({places}) => {
    const saved = places.find(place => place.alias === '我的宿舍') ?? null;
+   if (savedOnly && (!saved || places.some(place => ['宿舍','寝室'].includes(place.alias)))) {
+    if (active) { setLocation(''); setExisting(null); }
+    return;
+   }
    const candidate = supplied || saved?.location || (await api<{location:string}>(path + '/dorm-suggestion')).location;
    if (!active) return;
    setLocation(candidate); setExisting(saved);
    if (useHere && saved?.location === candidate) onConfirmed(candidate);
   }).catch(() => { if (active) setError('暂时无法核对已保存的宿舍。'); });
   return () => { active = false; };
- }, [revision,supplied,useHere,onConfirmed]);
+ }, [revision,supplied,savedOnly,useHere,onConfirmed]);
  async function confirm() {
   if (lock.current || existing === undefined) return;
   lock.current = true; setBusy(true); setError('');

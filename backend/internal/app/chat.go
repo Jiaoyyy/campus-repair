@@ -446,6 +446,9 @@ func (s *Server) messageStream(w http.ResponseWriter, r *http.Request) {
 		terminate("store_unavailable", "草稿暂不可用，请重新读取对话")
 		return
 	}
+	if remembered != nil && implicitDormReport(input.Content) && !implicitDormContext(previous, turn.History) {
+		remembered = nil
+	}
 	// The answer to "where?" may contain only the saved alias.
 	if previous != nil && previous.Location == "" && remembered == nil && u.Role == "requester" && !possiblePlaceReport.MatchString(input.Content) {
 		places, readErr := s.savedPlaces(ctx, u)
