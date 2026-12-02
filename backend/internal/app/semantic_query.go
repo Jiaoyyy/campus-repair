@@ -101,6 +101,12 @@ func queryPlanTools() []any {
 
 func (g ChatGateway) planQuery(ctx context.Context, role string, history []chatMessage, input string, previous *BusinessResult, draft *RepairDraft, bound ...[]string) (queryPlan, error) {
 	defer recordStage(ctx, "planner", time.Now())
+	if start, end, reversed := reversedExplicitDates(input); reversed {
+		return queryPlan{}, &queryPlanRejected{
+			Code:    "date_range_reversed",
+			Message: "提问里的起止日期是倒的（先 " + start + "，后 " + end + "），本轮没有查询。请确认开始和结束日期后重新提问。",
+		}
+	}
 	previousJSON, _ := json.Marshal(previous)
 	windowContext := "无上次日期范围"
 	if previous != nil && (previous.Kind == "orders" || previous.Kind == "analysis") && (previous.Query.Period != "" && previous.Query.Period != "all" || previous.Query.DateFrom != "") {
@@ -441,6 +447,43 @@ func (g ChatGateway) callFunctions(ctx context.Context, messages []chatMessage, 
 	}
 	return plans, nil
 }
+
+// 用户原话里两个显式日期是倒的（先 11-20、后 11-01）时，模型会先把它们排好序再
+// 交给服务端，参数校验看不到颠倒，用户也会得到一份被悄悄改写范围的答案。
+// 这里在调用模型之前直接拒绝，并在回答里说明原因。
+var explicitDatePattern = regexp.MustCompile(`(20[0-9]{2})[-/年]([01]?[0-9])[-/月]([0-3]?[0-9])日?`)
+
+func reversedExplicitDates(input string) (string, string, bool) {
+	matches := explicitDatePattern.FindAllStringSubmatch(input, -1)
+	if len(matches) < 2 {
+		return "", "", false
+	}
+	toDate := func(m []string) string {
+		month, day := m[2], m[3]
+		if len(month) == 1 {
+			month = "0" + month
+		}
+		if len(day) == 1 {
+			day = "0" + day
+		}
+		return m[1] + "-" + month + "-" + day
+	}
+	first, second := toDate(matches[0]), toDate(matches[1])
+	a, errA := time.Parse("2006-01-02", first)
+	b, errB := time.Parse("2006-01-02", second)
+	if errA != nil || errB != nil || !b.Before(a) {
+		return "", "", false
+	}
+	return first, second, true
+}
+
+// queryPlanRejected 表示服务端拒绝执行本次查询，并携带可以直接展示给用户的原因。
+type queryPlanRejected struct {
+	Code    string
+	Message string
+}
+
+func (e *queryPlanRejected) Error() string { return e.Code }
 
 var queryTimeMention = regexp.MustCompile(`最近|近期|近来|过去|此前|今天|今日|昨天|昨日|前天|本周|这周|上周|下周|星期|礼拜|周[一二三四五六日天]|本月|上月|个月|本年|今年|去年|之前|以前|往前|一周|七天|7天|` +
 	`[0-9]{4}[-/年][0-9]{1,2}|[0-9]{1,2}[-/][0-9]{1,2}|[0-9一二三四五六七八九十]+月|[0-9一二三四五六七八九十]{1,3}号(?:[^楼栋]|$)|[0-9一二三四五六七八九十]{1,3}日|近[0-9一二三四五六七八九十]+(?:天|周|月|年)|[0-9一二三四五六七八九十]+(?:天|周|年)(?:前|后|内)`)
