@@ -91,7 +91,10 @@ func (s *Server) searchAssistantKnowledge(ctx context.Context, u User, agentID i
 		result.Notice = "资料查询暂不可用；本轮可以继续梳理问题，但未核实校方规定和维修时限。"
 		return result
 	}
-	result.Hits = hits
+	for i := range hits {
+		hits[i] = focusPassage(hits[i], query)
+	}
+	result.Hits = removeContainedPassages(hits)
 	result.State = "empty"
 	if len(hits) > 0 {
 		result.State = "found"
@@ -109,6 +112,9 @@ func assistantContextNote(role, input string, history []chatMessage, knowledge a
 		"degraded":      "部分检索能力不可用，已回退到可用文字资料。只使用实际提供的片段，不能宣称完整资料均已核实。",
 		"unavailable":   "本轮资料查询失败。明确说明资料暂不可用，仍可继续交流、追问位置和现象；禁止将失败描述为未找到制度或虚构校方事实。",
 	}[knowledge.State]
+	if len(knowledge.Hits) > 0 {
+		note += " 回答资料问题时，先用自己的话直接回答，再从证据中提炼与本题有关的细节，按用户需要用简短段落或步骤组织。处置类问题优先说现在该怎么做，再说明必要的提醒或联系对象。用户只问当下处置时，到处置建议即可，无需补充事后报修或附件流程。每条依据同一资料的结论后标注对应 citation。只写材料支持的细节，省略无关内容。"
+	}
 	note += " 当前报修类别：" + categoryLabels() + "。回答当前可选类别时以此目录为准；旧材料中的类别举例不限定当前范围。报修人可在普通建单或助手草稿卡中选择照片和短视频，由本人确认提交；助手无法查看附件内容。"
 	if role == "admin" && dispatchQuestion(input) && repairCategory(input) == "" {
 		note += " 用户在询问维修人员，但未指定故障类别；可按上述类别查询。请自然询问想了解哪一类，不要猜测总人数或人员负载。"
