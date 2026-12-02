@@ -41,3 +41,13 @@ func TestEquallyRelevantParagraphsKeepContext(t *testing.T) {
 		t.Fatal("tied paragraphs were narrowed")
 	}
 }
+
+func TestRemoveContainedPassages(t *testing.T) {
+	short := Evidence{ID: 1, MaterialID: 7, Generation: 2, Chunk: Chunk{Start: 784, End: 800}}
+	full := Evidence{ID: 2, MaterialID: 7, Generation: 2, Chunk: Chunk{Start: 784, End: 871}}
+	other := Evidence{ID: 3, MaterialID: 8, Generation: 2, Chunk: short.Chunk}
+	hits := removeContainedPassages([]Evidence{short, full, other})
+	if len(hits) != 2 || hits[0].ID != full.ID || hits[1].ID != other.ID {
+		t.Fatal(hits)
+	}
+}

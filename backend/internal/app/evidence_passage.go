@@ -58,3 +58,26 @@ func focusPassage(e Evidence, query string) Evidence {
 	e.Text = string(text[bestStart:bestEnd])
 	return e
 }
+
+// Remove excerpts duplicated by the overlap between indexed chunks. Keep
+// distinct passages and preserve their retrieval order.
+func removeContainedPassages(hits []Evidence) []Evidence {
+	selected := make([]Evidence, 0, len(hits))
+	for i, hit := range hits {
+		contained := false
+		for j, other := range hits {
+			if i == j || hit.MaterialID != other.MaterialID || hit.Generation != other.Generation {
+				continue
+			}
+			if other.Start <= hit.Start && other.End >= hit.End &&
+				(other.Start < hit.Start || other.End > hit.End || j < i) {
+				contained = true
+				break
+			}
+		}
+		if !contained {
+			selected = append(selected, hit)
+		}
+	}
+	return selected
+}
