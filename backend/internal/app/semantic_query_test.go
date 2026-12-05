@@ -317,3 +317,40 @@ func TestToolThinkingModeRequests(t *testing.T) {
 		})
 	}
 }
+
+func TestReversedExplicitDates(t *testing.T) {
+	cases := []struct {
+		input    string
+		reversed bool
+		from     string
+		to       string
+	}{
+		{"查研发楼从2026-11-20到2026-11-01的报修", true, "2026-11-20", "2026-11-01"},
+		{"查研发楼2026年11月20日到2026年11月1日", true, "2026-11-20", "2026-11-01"},
+		{"查研发楼2026-11-01到2026-11-20的报修", false, "", ""},
+		{"查2026年11月1日的报修", false, "", ""},
+		{"研发楼最近有什么故障", false, "", ""},
+	}
+	for _, c := range cases {
+		from, to, reversed := reversedExplicitDates(c.input)
+		if reversed != c.reversed || from != c.from || to != c.to {
+			t.Errorf("%q: got (%q,%q,%v) want (%q,%q,%v)", c.input, from, to, reversed, c.from, c.to, c.reversed)
+		}
+	}
+}
+
+// 颠倒的日期必须在调用模型之前就被拒绝，避免模型把日期排好序后照常查询。
+func TestPlanRejectsReversedDatesBeforeGateway(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++ }))
+	defer server.Close()
+	g := ChatGateway{URL: server.URL, Key: "fixture", Model: "fixture", Timeout: time.Second}
+	_, err := g.planQuery(context.Background(), "admin", nil, "查研发楼从2026-11-20到2026-11-01的报修", nil, nil)
+	var rejected *queryPlanRejected
+	if !errors.As(err, &rejected) || rejected.Code != "date_range_reversed" {
+		t.Fatalf("expected date_range_reversed, got %v", err)
+	}
+	if calls != 0 {
+		t.Fatalf("gateway called %d times", calls)
+	}
+}
