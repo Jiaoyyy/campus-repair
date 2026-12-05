@@ -111,7 +111,7 @@ if args.project:
  try:act(admin,c,'review',503,decision='approve')
  finally:sql('DROP TRIGGER audit_reject;')
  after=detail(req,c)
- assert after['order']['status']=='unassigned', 'gate rehearsal: expected review to advance despite rollback'
+ assert after['order']['status']==before['order']['status'], 'review rollback changed order status'
  assert after['order']['version']==before['order']['version'] and len(after['events'])==len(before['events']);checks+=1
  sql(f"UPDATE sessions SET expires_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE user_id={ru['id']};")
  expect(401,request('GET','/api/me',token=req),'expired token');req,ru=login('requester','SEED_REQUESTER_PASSWORD')

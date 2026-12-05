@@ -33,3 +33,7 @@
 ## 本地命令的失败记录
 
 在 main 版本 a785156 上开发统一入口时，Node 24.21.0 默认的 TypeScript 擦除模式在前端回归导入参数属性时报告 ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX。make 在 check-web 返回非零。修正方式是在执行这些直接导入 TypeScript 的脚本时启用转换。修正后同日完整运行退出 0，Go 测试与 vet、前端生产构建、五组前端脚本、隔离工单接口 97 项均通过。测试容器、数据卷、临时网络与专用 API 镜像已清理。
+
+## 2026-12-05 门禁更新
+
+main 已启用[合入规则](https://github.com/Jiaoyyy/campus-repair/rules/28809308)，要求 1 人批准并通过 GitHub Actions 的 check。[PR #24](https://github.com/Jiaoyyy/campus-repair/pull/24) 保留同一 PR 上的演练提交与修正提交。失败断言、当时的合入状态和运行链接见[事务回滚记录](risk-transaction.md)。
