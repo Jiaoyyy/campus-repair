@@ -84,19 +84,18 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:results=list(p
 assert sorted(r[0] for r in results)==[200,409],'concurrent assignment';checks+=1
 o=detail(admin,o)['order'];old=tech if o['assignee_id']==tu['id'] else tech2;new=tech2 if old==tech else tech;newid=t2u['id'] if new==tech2 else tu['id']
 o=act(admin,o,'reassign',technician_id=newid,reason='调配任务');expect(404,request('GET',f"/api/work-orders/{o['id']}",token=old),'original assignee loses access')
-act(admin,o,'accept',403);o=act(new,o,'accept');assert o['status']=='in_progress'
-act(req,o,'cancel',409,reason='取消');act(admin,o,'reassign',409,technician_id=newid,reason='调配')
+act(admin,o,'accept',403);assert o['status']=='in_progress'  # 派单即默认分配，无需接单
+act(req,o,'cancel',409,reason='取消');act(admin,o,'reassign',400,technician_id=newid,reason='调配')
 act(new,o,'complete',400,measures='',result='正常')
 o=act(new,o,'records',measures='检查灯具',result='等待更换');o=act(new,o,'complete',measures='更换灯具',result='恢复照明');assert o['status']=='awaiting_confirmation'
 act(req,o,'reopen',400,reason=' ');o=act(req,o,'reopen',reason='仍有闪烁');assert o['status']=='unassigned' and o['assignee_id'] is None
 expect(404,request('GET',f"/api/work-orders/{o['id']}",token=new),'reopen clears assignment');assert len(detail(req,o)['records'])==2
-o=act(admin,o,'assign',technician_id=tu['id']);o=act(tech,o,'accept');o=act(tech,o,'complete',measures='排查并更换',result='恢复稳定');o=act(req,o,'confirm');assert o['status']=='closed';act(req,o,'cancel',409,reason='取消')
+o=act(admin,o,'assign',technician_id=tu['id']);assert o['status']=='in_progress';o=act(tech,o,'complete',measures='排查并更换',result='恢复稳定');o=act(req,o,'confirm');assert o['status']=='closed';act(req,o,'cancel',409,reason='取消')
 assert len(detail(req,o)['events'])>=12
-for st in ['submitted','needs_info','unassigned','assigned']:
+for st in ['submitted','needs_info','unassigned']:
  c=create(req)
  if st=='needs_info':c=act(admin,c,'review',decision='request_info',reason='请补充')
- if st in ['unassigned','assigned']:c=act(admin,c,'review',decision='approve')
- if st=='assigned':c=act(admin,c,'assign',technician_id=tu['id'])
+ if st=='unassigned':c=act(admin,c,'review',decision='approve')
  c=act(req,c,'cancel',reason='重复报修');assert c['status']=='cancelled'
 c=create(req);c=act(admin,c,'review',decision='reject',reason='无效报修');assert c['status']=='rejected';act(admin,c,'review',409,decision='approve')
 expect(403,request('GET','/api/technicians?category=lighting',token=req),'staff privacy')
