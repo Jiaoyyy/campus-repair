@@ -1,7 +1,7 @@
 # 校园报修助手｜项目报告
 
 **仓库**　[Jiaoyyy/campus-repair](https://github.com/Jiaoyyy/campus-repair)  
-**演示录屏**　[观看完整录屏（2 分 58 秒）](docs/portfolio/course-demo.mp4)　｜　课程网盘下载地址待填写。  
+**演示录屏**　[北大网盘下载 course-demo.mp4（2 分 58 秒）](https://disk.pku.edu.cn/link/ARFB09A2F1B1D649EE90925A27343ECD6E)  
 **焦阳**负责助手、知识引用和统一验收入口。他把助手引用从整片材料定位到回答所用的原文段落，并将本地验收与 PR 检查接到同一条命令。[PR #20](https://github.com/Jiaoyyy/campus-repair/pull/20) · [PR #23](https://github.com/Jiaoyyy/campus-repair/pull/23)  
 **高慧莹**负责三角色交叉验收、浏览器与接口回归脚本，并修复反向日期查询、接入依赖扫描。[PR #9](https://github.com/Jiaoyyy/campus-repair/pull/9) · [PR #14](https://github.com/Jiaoyyy/campus-repair/pull/14) · [PR #22](https://github.com/Jiaoyyy/campus-repair/pull/22)
 
