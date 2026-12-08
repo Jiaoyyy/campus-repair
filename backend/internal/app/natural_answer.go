@@ -115,7 +115,7 @@ func naturalValues(b *BusinessResult) map[string]answerValue {
 		for _, c := range b.Candidates {
 			id := prefix + "candidate." + strconv.FormatInt(c.ID, 10) + "."
 			add(id+"name", "可派人员", c.Name)
-			add(id+"pending", c.Name+"的待接单量", strconv.Itoa(c.Pending))
+			add(id+"pending", c.Name+"的待处理量", strconv.Itoa(c.Pending))
 			add(id+"progress", c.Name+"的处理中量", strconv.Itoa(c.Progress))
 		}
 		if d := b.Detail; d != nil {
@@ -378,7 +378,7 @@ func (s *Server) naturalBusiness(ctx context.Context, r *http.Request, g ChatGat
 		{Role: "system", Content: "角色说明（业务事实和权限优先）：" + t.Agent.Prompt + skillPrompt(t.Skill)},
 	}
 	if u.Role == "technician" {
-		messages = append(messages, chatMessage{Role: "system", Content: "待接单和处理中是维修人员的待办；待确认表示已提交完工结果，由报修人确认。说明任务时使用‘派给你’或‘你负责的任务’，避免说是维修人员自己提交的报修。"})
+		messages = append(messages, chatMessage{Role: "system", Content: "待处理和处理中是维修人员的待办；待确认表示已提交完工结果，由报修人确认。说明任务时使用‘派给你’或‘你负责的任务’，避免说是维修人员自己提交的报修。"})
 	}
 	if t.Business.Kind == "worklist" {
 		messages = append(messages, chatMessage{Role: "system", Content: "这些工单属于管理员所在组织，不能称作管理员名下或其提交的工单。简要指出本页最值得先看的具体建议，引用已核实的逐单建议或风险原话。只对展示的工单排序，明确总数与展示范围。问派单时一句话概括安排，人员及负载见下方卡片，管理员可点击确认。问哪单紧急时直接指出具体工单和原文，证据不足则直说，不能用积压天数或故障类别代替危险程度。"})

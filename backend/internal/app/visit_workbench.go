@@ -16,7 +16,8 @@ func visitQueue(role, view string, now time.Time) (string, []any, error) {
 	if role == "technician" {
 		switch view {
 		case "pending":
-			return "status='assigned'", nil, nil
+			// 派单即默认分配：新派工单直接进入处理中，与存量待接单一起归入“待处理”。
+			return "status IN ('assigned','in_progress') AND NOT " + active + ") AND NOT " + exception("waiting_parts"), nil, nil
 		case "unscheduled":
 			return "status='in_progress' AND NOT " + active + ") AND NOT " + exception("waiting_parts"), nil, nil
 		case "today":

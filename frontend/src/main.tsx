@@ -103,7 +103,7 @@ function CreateOrder({ recurrence, onCreated, onCancel, onDirtyChange }: { recur
 
 function actionsFor(u: User, o: Order) {
   const a: string[] = [];
-  if (u.role === 'admin') { if (o.status === 'submitted') a.push('review'); if (o.status === 'unassigned') a.push('assign'); if (o.status === 'assigned') a.push('reassign'); }
+  if (u.role === 'admin') { if (o.status === 'submitted') a.push('review'); if (o.status === 'unassigned') a.push('assign'); if (o.status === 'assigned' || o.status === 'in_progress') a.push('reassign'); }
   if (u.role === 'technician') { if (o.status === 'assigned') a.push('accept'); if (o.status === 'in_progress') a.push('complete', 'records'); }
   if (u.role === 'requester') { if (o.status === 'needs_info') a.push('resubmit'); if (o.status === 'awaiting_confirmation') a.push('confirm', 'reopen'); if (['submitted', 'needs_info', 'unassigned', 'assigned'].includes(o.status)) a.push('cancel'); }
   return a;
@@ -119,7 +119,7 @@ function ActionForm({ u, o, completion, followup, latestRecord, disabled, onDone
   const needsVersionReview = repairForm && hasRepairText && editVersion !== o.version;
   const completionBlocked = action === 'complete' && visitBlocked;
 
-  const [techs, setTechs] = useState<{ id: number; display_name: string; pending_count: number }[]>([]); const [staffLoading, setStaffLoading] = useState(false);
+  const [techs, setTechs] = useState<{ id: number; display_name: string; pending_count: number; earliest_available?: string | null }[]>([]); const [staffLoading, setStaffLoading] = useState(false);
   const [input, setInput] = useState({ category: o.category, location: o.location, description: o.description }); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const dirty = !!(reason || measures || result || tech || decision !== 'approve' || (action === 'resubmit' && (input.category !== o.category || input.location !== o.location || input.description !== o.description)));
   useEffect(() => { onDirtyChange(dirty || busy); return () => onDirtyChange(false); }, [dirty,busy,onDirtyChange]);
@@ -148,7 +148,7 @@ function ActionForm({ u, o, completion, followup, latestRecord, disabled, onDone
     try { const {order} = await api<{order:Order}>(`/api/work-orders/${o.id}/${action}`, { method: 'POST', body: JSON.stringify({ version: o.version, decision, reason, technician_id: Number(tech), measures, result, ...input }) });
       if (repairForm) { setMeasures(''); setResult(''); setEditVersion(order.version); setAction(mainAction); }
       const assigned = (action === 'assign' || action === 'reassign') && order.assignee_name;
-      onDone(assigned ? `${action === 'assign' ? '派单成功' : '改派成功'}，等待${order.assignee_name}接单。` : successCopy(action, decision));
+      onDone(assigned ? `${action === 'assign' ? '派单成功' : '改派成功'}，${order.assignee_name}已默认获得这张单，可直接处理。` : successCopy(action, decision));
     }
     catch (e) { setError((e as Error).message); if (e instanceof APIError && e.status === 409) onConflict(); } finally { setBusy(false); }
   }
@@ -173,7 +173,7 @@ function ActionForm({ u, o, completion, followup, latestRecord, disabled, onDone
         <button type="button" onClick={() => chooseReview('request_info')}>要求补充</button>
         <button type="button" className="danger-link" onClick={() => chooseReview('reject')}>驳回</button>
       </div>}
-      {(action === 'assign' || action === 'reassign') && <><label>维修人员<Select aria-label="维修人员" value={tech} onChange={e => setTech(e.target.value)} required disabled={staffLoading}><option value="">{staffLoading ? '正在读取人员…' : techs.length ? '请选择维修人员' : '暂无匹配的可派人员'}</option>{techs.map(t => <option key={t.id} value={t.id}>{t.display_name} · 待处理 {t.pending_count} 单</option>)}</Select></label><p className="field-help">仅显示负责{categoryNames[o.category]}、当前可用的维修人员。</p></>}
+      {(action === 'assign' || action === 'reassign') && <><label>维修人员<Select aria-label="维修人员" value={tech} onChange={e => setTech(e.target.value)} required disabled={staffLoading}><option value="">{staffLoading ? '正在读取人员…' : techs.length ? '请选择维修人员' : '暂无匹配的可派人员'}</option>{techs.map(t => <option key={t.id} value={t.id}>{t.display_name} · 待处理 {t.pending_count} 单{t.earliest_available ? ` · 最早可安排 ${time(t.earliest_available)}` : ''}</option>)}</Select></label><p className="field-help">仅显示负责{categoryNames[o.category]}、当前可用的维修人员。</p></>}
       {needsReason && <label>{action === 'review' && decision === 'request_info' ? '需补充的信息' : action === 'reopen' ? '仍未解决的问题' : action === 'cancel' ? '取消原因' : '原因说明'}<textarea autoFocus={action === 'review'} required value={reason} onChange={e => setReason(e.target.value)} maxLength={2000} rows={3} /></label>}
       {['records', 'complete'].includes(action) && <><label>处理措施<textarea required value={measures} onChange={e => updateRepair(setMeasures, e.target.value)} rows={3} maxLength={2000} placeholder="说明已经完成的检查或维修。" /></label><label>处理结果<textarea required value={result} onChange={e => updateRepair(setResult, e.target.value)} rows={3} maxLength={2000} placeholder={action === 'complete' ? '说明维修后的情况，供报修人确认。' : '说明当前进展和仍需处理的问题。'} /></label></>}
       {action === 'resubmit' && <><label>类别<Select aria-label="故障类别" value={input.category} onChange={e => setInput({ ...input, category: e.target.value })}>{Object.entries(categoryNames).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></label><label>位置<input required value={input.location} onChange={e => setInput({ ...input, location: e.target.value })} maxLength={200} /></label><label>故障描述<textarea required value={input.description} onChange={e => setInput({ ...input, description: e.target.value })} maxLength={2000} rows={4} /></label></>}
@@ -196,6 +196,36 @@ function ActionForm({ u, o, completion, followup, latestRecord, disabled, onDone
   </section>;
 }
 
+// 维修人员为处理中的工单设置/修改预计上门时间；学生和管理员通过详情同步看到。
+function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function ExpectedVisitControl({ u, o, onSaved }: { u: User; o: Order; onSaved: () => void }) {
+  const [value, setValue] = useState(o.expected_visit_at ? toLocalInput(o.expected_visit_at) : '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!(u.role === 'technician' && o.status === 'in_progress' && o.assignee_id === u.id)) return null;
+  async function save() {
+    setBusy(true); setError('');
+    try {
+      const body = value ? { expected_visit_at: new Date(value).toISOString() } : { expected_visit_at: null };
+      await api<{ order: Order }>(`/api/work-orders/${o.id}/expected-visit`, { method: 'PUT', body: JSON.stringify(body) });
+      onSaved();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return <section className="panel order-process">
+    <div className="section-heading"><h2>预计上门时间</h2><span>{o.expected_visit_at ? time(o.expected_visit_at) : '未设置'}</span></div>
+    <p className="field-help">设置后报修学生和管理员都会看到这个时间；时间不合适可以随时修改。</p>
+    <label>预计何时上门<input type="datetime-local" value={value} onChange={e => setValue(e.target.value)} /></label>
+    <div className="form-actions">
+      <button className="primary" onClick={save} disabled={busy}>{busy ? '保存中…' : '保存预计上门时间'}</button>
+      {o.expected_visit_at && <button type="button" onClick={() => setValue('')}>清除</button>}
+    </div>
+    {error && <div className="error" role="alert">{error}</div>}
+  </section>;
+}
 function OrderDetail({ id, u, completion, parts, followup, onFollowup, onOpenRelated, onBack, onSaved, onDirtyChange, section }: { completion?:CompletionHandoff; parts?:PartsHandoff; followup?:RequesterHandoff; onFollowup:(draft:RequesterHandoff)=>void; onOpenRelated:(id:number)=>void; section?:'visit'; id: number; u: User; onBack: () => void; onSaved: () => void; onDirtyChange: (v: boolean) => void }) {
   const visitTarget=useRef<HTMLDivElement>(null), visitFocused=useRef(false);
   const [visitSnapshot, setVisitSnapshot] = useState<{context: VisitContext; version: number} | null>(null);
@@ -263,6 +293,7 @@ function OrderDetail({ id, u, completion, parts, followup, onFollowup, onOpenRel
             <div><dt>报修人</dt><dd>{o.requester_name}</dd></div>
             <div><dt>提交时间</dt><dd>{time(o.created_at)}</dd></div>
             {!terminal && <div><dt>当前处理方</dt><dd>{owner}</dd></div>}
+            {(o.expected_visit_at || !terminal) && <div><dt>预计上门时间</dt><dd>{o.expected_visit_at ? time(o.expected_visit_at) : '待维修人员安排时间'}</dd></div>}
             <div><dt>工单编号</dt><dd>{o.number}</dd></div>
           </dl>
           {needsVisitAttention ? <p className="order-context order-visit-alert">上门安排需要跟进，见下方上门安排。</p> : !terminal && !mainAction && !reason && <p className="order-context">{copy.description}</p>}
@@ -278,6 +309,7 @@ function OrderDetail({ id, u, completion, parts, followup, onFollowup, onOpenRel
         {completion && !completionSubmitted && !waitingForVisit && !validCompletion && <p role="status" className="order-context">当前工单状态或上门安排已变化，请核对后重新准备上报。</p>}
         {validCompletion && <p className="order-context">已填入助手整理的草稿，请核对处理措施和维修结果。</p>}
         {actionForm}
+        {o && <ExpectedVisitControl u={u} o={o} onSaved={() => setRefresh(v => v + 1)} />}
       </section>
 
       {beforeReview && section !== 'visit' && visitPanel

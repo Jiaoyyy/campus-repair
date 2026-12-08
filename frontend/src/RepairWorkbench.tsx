@@ -8,7 +8,7 @@ import {Badge,PageHeading,Loading} from './ui';
 type Item={order:Order;context:VisitContext;allowed_actions:string[]};
 type Data={items:Item[];counts:Record<string,number>;total:number;page_size:number;as_of:string};
 type Metrics={counts:Record<string,number>;date_from:string;date_to:string;as_of:string};
-const names:Record<string,string>={pending:'待接单',unscheduled:'待安排',today:'今日上门',processing:'处理中',...Object.fromEntries(Object.entries(visitQueueCopy).map(([k,v])=>[k,v.label]))};
+const names:Record<string,string>={pending:'待处理',unscheduled:'待安排',today:'今日上门',processing:'处理中',...Object.fromEntries(Object.entries(visitQueueCopy).map(([k,v])=>[k,v.label]))};
 function AdminVisitCard({item,asOf,onOpen}:{item:Item;asOf:string;onOpen:(id:number,section?:'visit')=>void}){
  const {order:o,context:c}=item,issue=visitIssue(o,c,asOf);
  return <article className="workbench-card visit-issue-card"><div className="section-heading"><h3>{o.location}</h3><Badge status={o.status}/></div>
@@ -57,7 +57,7 @@ export function RepairWorkbench({u,onOpen,active}:{u:User;active:boolean;onOpen:
     {c.expected_resume_at&&<p>预计恢复：{time(c.expected_resume_at)}</p>}
    </div>
    <div className="technician-task-actions">{visitLabel&&<button className="primary" onClick={()=>onOpen(o.id,'visit')}>{visitLabel}</button>}
-    <button className={visitLabel?'':'primary'} onClick={()=>onOpen(o.id)}>{o.status==='assigned'?'查看并接单':c.exception==='waiting_parts'?'查看维修记录':'查看并记录处理情况'}</button>
+    <button className={visitLabel?'':'primary'} onClick={()=>onOpen(o.id)}>{o.status==='assigned'?'待处理':c.exception==='waiting_parts'?'查看维修记录':'查看并记录处理情况'}</button>
    </div></article>;
  })}</div>}
  {!loading&&data&&<><p className="visit-results-time">读取于 {time(data.as_of)}（北京时间）</p>{data.total>0&&<div className="pagination"><button disabled={page===1} onClick={()=>setPage(v=>v-1)}>上一页</button><span>第 {page} 页</span><button disabled={page*data.page_size>=data.total} onClick={()=>setPage(v=>v+1)}>下一页</button></div>}</>}

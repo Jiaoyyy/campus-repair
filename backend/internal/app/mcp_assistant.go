@@ -68,7 +68,7 @@ func formatMCPAnswer(name string, res *mcp.CallToolResult) (string, error) {
 		}
 		lines := []string{"当前该类别可安排的维修人员："}
 		for _, item := range data.Items {
-			lines = append(lines, fmt.Sprintf("%s：待接单 %d 单，处理中 %d 单。", item.Name, item.Pending, item.Progress))
+			lines = append(lines, fmt.Sprintf("%s：待处理 %d 单，处理中 %d 单。", item.Name, item.Pending, item.Progress))
 		}
 		return strings.Join(lines, "\n"), nil
 	}
@@ -86,7 +86,7 @@ func formatMCPAnswer(name string, res *mcp.CallToolResult) (string, error) {
 	if len(data.Items) == 0 {
 		return "当前没有可见的工单。", nil
 	}
-	statusNames := map[string]string{"submitted": "待审核", "needs_info": "待补充", "unassigned": "待派单", "assigned": "待接单", "in_progress": "处理中", "awaiting_confirmation": "待确认", "closed": "已关闭", "rejected": "已驳回", "cancelled": "已取消"}
+	statusNames := map[string]string{"submitted": "待审核", "needs_info": "待补充", "unassigned": "待派单", "assigned": "待处理", "in_progress": "处理中", "awaiting_confirmation": "待确认", "closed": "已关闭", "rejected": "已驳回", "cancelled": "已取消"}
 	lines := []string{"查到以下工单进度（最近 20 条）："}
 	for _, item := range data.Items {
 		status := statusNames[item.Status]

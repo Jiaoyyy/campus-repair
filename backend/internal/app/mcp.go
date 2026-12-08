@@ -300,7 +300,17 @@ func dispatchCandidates(ctx context.Context, db *sql.DB, u User, category string
 		if err = rows.Scan(&id, &display, &pending, &progress); err != nil {
 			return nil, err
 		}
-		items = append(items, BusinessCandidate{ID: id, Name: display, Categories: []string{category}, Pending: pending, Progress: progress})
+		// 最早可排期：该人员所有未终态工单的预计上门时间与未完成上门预约结束时间的最大值。
+		var earliest *time.Time
+		if err = db.QueryRowContext(ctx,
+			"SELECT MAX(COALESCE(o.expected_visit_at, v.ends_at)) FROM users u "+
+				"LEFT JOIN work_orders o ON o.assignee_id=u.id AND o.status IN ('in_progress','assigned') "+
+				"LEFT JOIN work_order_visits v ON v.technician_id=u.id AND v.stage IN ('scheduled','departed') "+
+				"AND v.work_order_id IN (SELECT id FROM work_orders WHERE status IN ('in_progress','assigned')) "+
+				"WHERE u.id=?", id).Scan(&earliest); err != nil {
+			return nil, err
+		}
+		items = append(items, BusinessCandidate{ID: id, Name: display, Categories: []string{category}, Pending: pending, Progress: progress, Earliest: earliest})
 	}
 	return items, rows.Err()
 }

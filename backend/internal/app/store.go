@@ -135,6 +135,18 @@ func Initialize(db *sql.DB, c Config) error {
 			return err
 		}
 	}
+	// v12: 预计上门时间列（派单后由维修人员设置，学生和管理员可见）。
+	if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations WHERE version=12").Scan(&migrated); err != nil {
+		return err
+	}
+	if migrated == 0 {
+		if _, err = tx.ExecContext(ctx, "ALTER TABLE work_orders ADD COLUMN expected_visit_at DATETIME(6) NULL AFTER assignee_id"); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO schema_migrations VALUES(12,UTC_TIMESTAMP(6))"); err != nil {
+			return err
+		}
+	}
 	if err = initializeSkills(ctx, tx); err != nil {
 		return err
 	}

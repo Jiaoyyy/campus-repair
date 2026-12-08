@@ -177,7 +177,7 @@ export function Assistant({ onCompletion, onRequesterFollowup, onManual, orderRe
  }
  const scenes = {
   requester: {welcome:'需要报修，还是想看看进度？',description:'描述故障、确认报修，或查看你自己的工单与待办。',examples:['宿舍灯坏了，帮我报修','我的报修还有多少单未结束？','有哪些报修待我确认？','报修需要填写哪些信息？']},
-  technician: {welcome:'今天要去哪里维修？',description:'查看上门预约、新派任务，或查询维修资料。',examples:['我今天有哪些上门预约？','今天派给我的有哪些活？','有哪些工单待接单？','准备完工上报']},
+  technician: {welcome:'今天要去哪里维修？',description:'查看上门预约、新派任务，或查询维修资料。',examples:['我今天有哪些上门预约？','今天派给我的有哪些活？','有哪些工单待处理？','准备完工上报']},
   admin: {welcome:'今天有哪些问题值得关注？',description:'发现高发问题、积压与上门阻塞。',examples:['总结当前有哪些问题','最近出现最多的问题是什么','最近哪些工单该先处理？','给待派工单推荐维修人员']},
  }[role];
  const lastMessage = items.at(-1);
