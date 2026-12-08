@@ -136,12 +136,19 @@ func Initialize(db *sql.DB, c Config) error {
 		}
 	}
 	// v12: 预计上门时间列（派单后由维修人员设置，学生和管理员可见）。
+	// 全新库由 schema.sql 直接建列，存量库用 ALTER 补齐，因此先查 information_schema 再决定是否加列。
 	if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations WHERE version=12").Scan(&migrated); err != nil {
 		return err
 	}
 	if migrated == 0 {
-		if _, err = tx.ExecContext(ctx, "ALTER TABLE work_orders ADD COLUMN expected_visit_at DATETIME(6) NULL AFTER assignee_id"); err != nil {
+		var hasExpectedVisit int
+		if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='work_orders' AND column_name='expected_visit_at'").Scan(&hasExpectedVisit); err != nil {
 			return err
+		}
+		if hasExpectedVisit == 0 {
+			if _, err = tx.ExecContext(ctx, "ALTER TABLE work_orders ADD COLUMN expected_visit_at DATETIME(6) NULL AFTER assignee_id"); err != nil {
+				return err
+			}
 		}
 		if _, err = tx.ExecContext(ctx, "INSERT INTO schema_migrations VALUES(12,UTC_TIMESTAMP(6))"); err != nil {
 			return err
