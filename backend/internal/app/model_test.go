@@ -16,7 +16,9 @@ func TestStateTransitions(t *testing.T) {
 		{"submitted", "review", "admin", "needs_info", Action{Decision: "request_info", Reason: "请补充位置"}},
 		{"submitted", "review", "admin", "rejected", Action{Decision: "reject", Reason: "重复"}},
 		{"needs_info", "resubmit", "requester", "submitted", Action{Input: Input{Category: "lighting", Location: "三号楼", Description: "灯不亮"}}},
-		{"unassigned", "assign", "admin", "assigned", Action{TechnicianID: 3}},
+		// 派单即默认分配：assign 后直接进入处理中，不再需要维修人员手动接单。
+		{"unassigned", "assign", "admin", "in_progress", Action{TechnicianID: 3}},
+		{"in_progress", "reassign", "admin", "in_progress", Action{TechnicianID: 4, Reason: "调整任务"}},
 		{"assigned", "reassign", "admin", "assigned", Action{TechnicianID: 4, Reason: "调整任务"}},
 		{"assigned", "accept", "technician", "in_progress", Action{}},
 		{"in_progress", "records", "technician", "in_progress", Action{Measures: "检查", Result: "等待材料"}},

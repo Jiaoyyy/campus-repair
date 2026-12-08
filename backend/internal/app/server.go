@@ -118,6 +118,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/work-orders/{id}/media", s.protect(s.listOrderMedia))
 	m.HandleFunc("GET /api/work-orders/{id}/media/{media}", s.protect(s.orderMediaFile))
 	m.HandleFunc("GET /api/work-orders/{id}", s.protect(s.detail))
+	m.HandleFunc("PUT /api/work-orders/{id}/expected-visit", s.protect(s.expectedVisit))
 	m.HandleFunc("POST /api/work-orders/{id}/{action}", s.protect(s.actionHTTP))
 	m.HandleFunc("GET /api/technicians", s.protect(s.technicians))
 	m.HandleFunc("GET /api/audit", s.protect(s.audit))
@@ -210,6 +211,72 @@ func (s *Server) createHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	send(w, status, map[string]any{"order": o, "replayed": replay})
 }
+
+// expectedVisit 允许当前维修人员为处理中的工单设置/修改预计上门时间。
+// 学生和管理员通过工单详情的 expected_visit_at 看到同一时间；修改后所有角色同步。
+func (s *Server) expectedVisit(w http.ResponseWriter, r *http.Request) {
+	u := current(r)
+	if u.Role != "technician" {
+		s.fail(w, r, denied())
+		return
+	}
+	id, err := parseID(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	var body struct {
+		ExpectedVisitAt *time.Time `json:"expected_visit_at"`
+	}
+	if err = json.NewDecoder(r.Body).Decode(&body); err != nil {
+		s.fail(w, r, bad("请求格式无效"))
+		return
+	}
+	o, err := s.getOrder(r.Context(), u, id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if o.AssigneeID == nil || *o.AssigneeID != u.ID {
+		s.fail(w, r, invisible())
+		return
+	}
+	if o.Status != "in_progress" {
+		s.fail(w, r, conflict())
+		return
+	}
+	result, err := s.DB.ExecContext(r.Context(),
+		"UPDATE work_orders SET expected_visit_at=?,version=version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=? AND org_id=? AND version=?",
+		body.ExpectedVisitAt, id, u.OrgID, o.Version)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if n != 1 {
+		s.fail(w, r, conflict())
+		return
+	}
+	meta := map[string]any{}
+	if body.ExpectedVisitAt != nil {
+		meta["value"] = body.ExpectedVisitAt.UTC().Format(time.RFC3339)
+	}
+	if err = writeAudit(r.Context(), s.DB, requestID(r), &u, "work_order.expected_visit", id, "success", meta); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	updated, err := s.getOrder(r.Context(), u, id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	send(w, 200, map[string]any{"order": updated})
+}
+
 func (s *Server) actionHTTP(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r)
 	if err != nil {
@@ -394,7 +461,7 @@ func (s *Server) technicians(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]map[string]any, 0, len(people))
 	for _, person := range people {
-		items = append(items, map[string]any{"id": person.ID, "display_name": person.Name, "category": cat, "pending_count": person.Pending + person.Progress, "assigned_count": person.Pending, "in_progress_count": person.Progress})
+		items = append(items, map[string]any{"id": person.ID, "display_name": person.Name, "category": cat, "pending_count": person.Pending + person.Progress, "assigned_count": person.Pending, "in_progress_count": person.Progress, "earliest_available": person.Earliest})
 	}
 	send(w, 200, map[string]any{"items": items})
 }

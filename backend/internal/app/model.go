@@ -16,20 +16,21 @@ type User struct {
 	Role     string `json:"role"`
 }
 type Order struct {
-	ID            int64     `json:"id"`
-	Number        string    `json:"number"`
-	OrgID         int64     `json:"org_id"`
-	RequesterID   int64     `json:"requester_id"`
-	Category      string    `json:"category"`
-	Location      string    `json:"location"`
-	Description   string    `json:"description"`
-	Status        string    `json:"status"`
-	AssigneeID    *int64    `json:"assignee_id"`
-	Version       int64     `json:"version"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
-	RequesterName string    `json:"requester_name"`
-	AssigneeName  string    `json:"assignee_name"`
+	ID              int64      `json:"id"`
+	Number          string     `json:"number"`
+	OrgID           int64      `json:"org_id"`
+	RequesterID     int64      `json:"requester_id"`
+	Category        string     `json:"category"`
+	Location        string     `json:"location"`
+	Description     string     `json:"description"`
+	Status          string     `json:"status"`
+	AssigneeID      *int64     `json:"assignee_id"`
+	Version         int64      `json:"version"`
+	ExpectedVisitAt *time.Time `json:"expected_visit_at,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	RequesterName   string     `json:"requester_name"`
+	AssigneeName    string     `json:"assignee_name"`
 }
 type Input struct {
 	SourceOrderID int64  `json:"source_order_id,omitempty"`
@@ -132,15 +133,17 @@ func transition(o Order, u User, action string, a *Action) (string, error) {
 			next = "submitted"
 		}
 	case "assign":
+		// 派单即默认分配：维修人员不需要再手动接单，工单直接进入处理中。
 		if o.Status == "unassigned" {
-			next = "assigned"
+			next = "in_progress"
 		}
 	case "reassign":
-		if o.Status == "assigned" {
+		// 没有接单步骤后，处理中也可改派，否则派错人无法纠正。
+		if o.Status == "assigned" || o.Status == "in_progress" {
 			if a.Reason == "" {
 				return "", bad("请填写改派原因")
 			}
-			next = "assigned"
+			next = o.Status
 		}
 	case "accept":
 		if o.Status == "assigned" {
@@ -181,13 +184,13 @@ func transition(o Order, u User, action string, a *Action) (string, error) {
 	return next, nil
 }
 
-const orderColumns = "id,number,org_id,requester_id,category,location,description,status,assignee_id,version,created_at,updated_at"
+const orderColumns = "id,number,org_id,requester_id,category,location,description,status,assignee_id,version,expected_visit_at,created_at,updated_at"
 
 type scanner interface{ Scan(...any) error }
 
 func scanOrder(r scanner) (Order, error) {
 	var o Order
-	err := r.Scan(&o.ID, &o.Number, &o.OrgID, &o.RequesterID, &o.Category, &o.Location, &o.Description, &o.Status, &o.AssigneeID, &o.Version, &o.CreatedAt, &o.UpdatedAt)
+	err := r.Scan(&o.ID, &o.Number, &o.OrgID, &o.RequesterID, &o.Category, &o.Location, &o.Description, &o.Status, &o.AssigneeID, &o.Version, &o.ExpectedVisitAt, &o.CreatedAt, &o.UpdatedAt)
 	return o, err
 }
 func orderFilter(u User) (string, []any) {

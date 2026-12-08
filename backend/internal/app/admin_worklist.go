@@ -82,7 +82,7 @@ func reviewAdvice(o BusinessOrder) string {
 	case "awaiting_confirmation":
 		return "等待报修人核对维修结果。"
 	case "assigned":
-		return "已派单，等待维修人员接单。"
+		return "已派单，维修人员已默认获得工单，可直接处理。"
 	case "in_progress":
 		return "维修人员处理中，可在详情核对进展。"
 	}
@@ -114,7 +114,7 @@ func recommendCandidate(people []BusinessCandidate, planned map[int64]int) (*Bus
 	}
 	n := planned[best.ID]
 	planned[best.ID]++
-	return &best, fmt.Sprintf("建议 %s：负责%s，待接单 %d 单、处理中 %d 单，本次此前已建议 %d 单。出勤待核实。", best.Name, businessCategoryNames[best.Categories[0]], best.Pending, best.Progress, n)
+	return &best, fmt.Sprintf("建议 %s：负责%s，待处理 %d 单、处理中 %d 单，本次此前已建议 %d 单。出勤待核实。", best.Name, businessCategoryNames[best.Categories[0]], best.Pending, best.Progress, n)
 }
 
 func adminWorklist(ctx context.Context, db *sql.DB, u User, mode string, scope *OrderQuery) (BusinessResult, error) {

@@ -71,7 +71,7 @@ func TestMCPAssistantIntentAndResult(t *testing.T) {
 	}
 	res := &mcp.CallToolResult{StructuredContent: map[string]any{"items": []any{map[string]any{"number": "RP-1", "status": "assigned", "location": "三号楼"}}}}
 	answer, err := formatMCPAnswer(MCPMyOrders, res)
-	if err != nil || !strings.Contains(answer, "待接单") || !strings.Contains(answer, "RP-1") {
+	if err != nil || !strings.Contains(answer, "待处理") || !strings.Contains(answer, "RP-1") {
 		t.Fatal("tool data was not formatted accurately")
 	}
 	if _, err := formatMCPAnswer(MCPMyOrders, &mcp.CallToolResult{IsError: true}); err == nil {

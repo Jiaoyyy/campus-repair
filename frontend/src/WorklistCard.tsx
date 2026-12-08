@@ -71,7 +71,7 @@ export function WorklistCard({ result, disabled, onOpen, onRefresh, pageUrl, vie
   const options=lists[order.category];
   const chosen=choices[order.id]??order.recommended?.id;
   const person=options?.find(p=>p.id===chosen);
-  const candidate=person ? {id:person.id,display_name:person.display_name,pending_count:person.assigned_count,in_progress_count:person.in_progress_count}
+  const candidate=person ? {id:person.id,display_name:person.display_name,pending_count:person.assigned_count,in_progress_count:person.in_progress_count,earliest_available:person.earliest_available}
    : !editable && chosen===order.recommended?.id ? order.recommended : undefined;
   return {order,editable,options,candidate,changed};
  });
@@ -105,7 +105,7 @@ export function WorklistCard({ result, disabled, onOpen, onRefresh, pageUrl, vie
     setOutcomes(prior=>({...prior,[order.id]:outcome}));
    }
    const remaining = selected.length - assigned;
-   feedback({title:`已确认派单 ${assigned} 单`, detail:remaining ? `${remaining} 单需核对，请查看逐单结果。` : '等待维修人员接单。',warning:remaining > 0});
+   feedback({title:`已确认派单 ${assigned} 单`, detail:remaining ? `${remaining} 单需核对，请查看逐单结果。` : '维修人员已默认获得工单，可直接处理。',warning:remaining > 0});
   } finally { lock.current=false; setSending(false); }
  }
 
@@ -133,7 +133,7 @@ export function WorklistCard({ result, disabled, onOpen, onRefresh, pageUrl, vie
      {selectable && <input type="checkbox" checked={!excluded.includes(order.id)} disabled={blocked}
       aria-label={'选择'+order.location+'派给'+candidate.display_name} onChange={e=>setExcluded(ids=>e.target.checked?ids.filter(id=>id!==order.id):[...ids,order.id])}/>}
      <span className="dispatch-name"><small>{choices[order.id]?'所选维修人员':'推荐维修人员'}</small><strong>{candidate.display_name}</strong></span>
-     <span className="dispatch-load">{candidate.in_progress_count>0?'处理中 '+candidate.in_progress_count+' 单':candidate.pending_count>0?'暂无处理中工单':'暂无在手工单'}{candidate.pending_count>0?' · 待接 '+candidate.pending_count+' 单':''}</span></label>}
+     <span className="dispatch-load">{candidate.in_progress_count>0?'处理中 '+candidate.in_progress_count+' 单':candidate.pending_count>0?'暂无处理中工单':'暂无在手工单'}{candidate.pending_count>0?' · 待处理 '+candidate.pending_count+' 单':''}{candidate.earliest_available ? ` · 最早可安排 ${time(candidate.earliest_available)}` : ''}</span></label>}
     {editable && options && !candidate && <small>{options.length?'当前人选不可用，请重新选择。':'暂无符合类别的可派人员。'}</small>}
     {editable && !options && !loadError && <small role="status">正在核对可派人员…</small>}
     {editable && !!options?.length && (editing===order.id
@@ -142,7 +142,7 @@ export function WorklistCard({ result, disabled, onOpen, onRefresh, pageUrl, vie
         setChoices(prior=>({...prior,[order.id]:id}));setEditing(null);
        }}>
         {!candidate && <option value="" disabled>请选择维修人员</option>}
-        {options.map(p=><option key={p.id} value={p.id}>{p.display_name} · 待接 {p.assigned_count} 单 · 处理中 {p.in_progress_count} 单</option>)}
+        {options.map(p=><option key={p.id} value={p.id}>{p.display_name} · 待处理 {p.assigned_count + p.in_progress_count} 单{p.earliest_available ? ` · 最早可安排 ${time(p.earliest_available)}` : ''}</option>)}
        </Select>
      : <button type="button" className="text-button" disabled={blocked} onClick={()=>setEditing(order.id)}>{candidate?'更换人选':'选择人选'}</button>)}
     <button type="button" className="text-button" disabled={blocked} onClick={()=>onOpen(order.id)}>{order.location} · {categoryNames[order.category]} ›</button>

@@ -150,7 +150,7 @@ SSE在meta之后可发送兼容可忽略的 `phase` 事件，data为 `{message}`
 
 结果快照关联本人消息持久化，历史返回historical=true；工单卡片再次检查当前可见性，改派后原维修人员的旧卡片不再包含无权工单。总量/状态计数仍表示查询时快照，详情打开走原授权接口。最新消息只有为成功业务查询时，短筛选追问才继承该语境；问候/资料问答不继承。无模型配置仍可执行已绑定业务查询及有效追问；MCP故障或解绑明确失败，不让模型猜数量。工具审计保留白名单筛选参数和耗时，不保存原始提问。
 
-注意旧 `/api/technicians` 的 `pending_count` 是待接单与处理中总负载；MCP候选的 `pending_count` 专指待接单，另有 `in_progress_count`。两者核对时应使用MCP两项之和。
+注意旧 `/api/technicians` 的 `pending_count` 是待接单与处理中总负载；MCP候选的 `pending_count` 专指待接单，另有 `in_progress_count`。两者核对时应使用MCP两项之和。派单后工单直接进入处理中，不再需要接单；`/api/technicians` 及候选同时返回 `earliest_available`（该人员未终态工单的预计上门时间与未完成上门预约结束时间的最大值），供管理员判断最早可排期。
 
 配置模型时先通过原生tool_calls生成只读查询计划，meta.tool为兼容旧客户端保留的初步意图提示，不作为实际调用证据；查询done另含实际tool，业务成功以business与MCP审计为准。语义计划非法返回query_plan_failed，执行失败返回tool_unavailable，均不发布business。普通模型正文完整缓冲并检查后才输出delta，未通过的缓冲内容不写为可见部分回答；phase及唯一done/error规则保持。新增参数的精确口径见 [MCP说明](mcp.md)。
 
@@ -181,7 +181,7 @@ SSE在meta之后可发送兼容可忽略的 `phase` 事件，data为 `{message}`
 
 `GET /api/repair-workbench?view=…&page=1&page_size=20`返回items（order/context/allowed_actions）、counts、total、page/page_size及as_of，响应中的数量与列表在一致性快照内读取。
 
-- 维修人员：pending待接单；unscheduled为处理中无有效预约且非待备件；today为有效预约开始日在北京时间今天；processing为全部处理中。队列可重叠，今日按预约开始升序/ID升序，其余按更新时间降序/ID降序。
+- 维修人员：pending为待处理（存量待接单及处理中无有效预约且非待备件）；unscheduled为处理中无有效预约且非待备件；today为有效预约开始日在北京时间今天；processing为全部处理中。队列可重叠，今日按预约开始升序/ID升序，其余按更新时间降序/ID降序。
 - 管理员：overdue为有效预约尚未到场且结束时间严格早于as_of（包含已出发）；reschedule为处理中曾记录无人、尚无新有效预约；parts为处理中尚未恢复的待备件。逾期按约定结束时间升序/ID升序，其余按更新时间降序/ID降序。
 - `GET /api/repair-workbench/metrics?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD`仅管理员；缺省近7天含今天，指定时须同时提供日期，最长366天。counts含当前overdue/parts及区间内no_show。白跑按本组织唯一预约的no_show_at北京时间日期计次，不按改约、备件或重试计数。返回实际日期范围和as_of，不代表全校白跑率或改善比例。
 

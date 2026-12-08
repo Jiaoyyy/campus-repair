@@ -58,11 +58,12 @@ type BusinessOrder struct {
 	Description string     `json:"description"`
 }
 type BusinessCandidate struct {
-	ID         int64    `json:"id"`
-	Name       string   `json:"display_name"`
-	Categories []string `json:"categories"`
-	Pending    int      `json:"pending_count"`
-	Progress   int      `json:"in_progress_count"`
+	ID         int64      `json:"id"`
+	Name       string     `json:"display_name"`
+	Categories []string   `json:"categories"`
+	Pending    int        `json:"pending_count"`
+	Progress   int        `json:"in_progress_count"`
+	Earliest   *time.Time `json:"earliest_available,omitempty"`
 }
 type BusinessResult struct {
 	Followup      *requesterFollowup `json:"followup,omitempty"`
@@ -90,7 +91,7 @@ type BusinessResult struct {
 	Historical  bool                `json:"historical"`
 }
 
-var businessStatusNames = map[string]string{"submitted": "待审核", "needs_info": "待补充", "unassigned": "待派单", "assigned": "待接单", "in_progress": "处理中", "awaiting_confirmation": "待确认", "closed": "已关闭", "rejected": "已驳回", "cancelled": "已取消"}
+var businessStatusNames = map[string]string{"submitted": "待审核", "needs_info": "待补充", "unassigned": "待派单", "assigned": "待处理", "in_progress": "处理中", "awaiting_confirmation": "待确认", "closed": "已关闭", "rejected": "已驳回", "cancelled": "已取消"}
 var orderNumberPattern = regexp.MustCompile(`(?i)RP[0-9a-z]{8,38}`)
 
 func (q OrderQuery) valid() bool {
@@ -354,7 +355,7 @@ func formatBusinessResult(role string, b BusinessResult) string {
 			return "这个类别暂时没有可派人员，请在工单页面人工核对安排。我没有派单或修改工单。"
 		}
 		c := b.Candidates[0]
-		return fmt.Sprintf("查到 %d 位类别匹配的可派人员。可优先考虑%s：待接单 %d 单，处理中 %d 单，当前候选中负载较低。请结合现场情况在工单页面确认派单，我没有修改工单。", len(b.Candidates), c.Name, c.Pending, c.Progress)
+		return fmt.Sprintf("查到 %d 位类别匹配的可派人员。可优先考虑%s：待处理 %d 单，处理中 %d 单，当前候选中负载较低。请结合现场情况在工单页面确认派单，我没有修改工单。", len(b.Candidates), c.Name, c.Pending, c.Progress)
 	}
 	label := queryLabel(role, b.Query)
 	if b.Total == 0 {

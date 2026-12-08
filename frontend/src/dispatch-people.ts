@@ -1,6 +1,6 @@
 import { api } from './api';
 
-export type DispatchPerson = {id:number;display_name:string;assigned_count:number;in_progress_count:number};
+export type DispatchPerson = {id:number;display_name:string;assigned_count:number;in_progress_count:number;earliest_available?:string|null};
 export type DispatchPeople = Record<string,DispatchPerson[]>;
 
 export async function loadDispatchPeople(categories:string[]):Promise<DispatchPeople> {

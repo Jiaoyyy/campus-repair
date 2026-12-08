@@ -17,8 +17,8 @@ export function BusinessResultCard({ result, viewKey, onReview,onCompletion, onR
  return <section className="business-result" aria-label="业务查询结果">
   <div className="section-heading"><h3>可派人员</h3><span className="badge">只读查询</span></div>
   <p className="field-help">查询于 {time(result.queried_at)} · 查询时的快照，最新进度请打开工单核对。</p>
-  <div className="candidate-results">{result.candidates?.map((c,i)=><div key={c.id} className="candidate-result"><div><strong>{c.display_name}</strong>{i===0&&<span className="badge">可优先考虑</span>}</div><small>{c.categories.map(k=>categoryNames[k]).join('、')} · 待接单 {c.pending_count} · 处理中 {c.in_progress_count}</small></div>)}</div>
-  <p className="field-help">按当前待接单与处理中总量排序，实际安排还需你在工单页面确认。</p>
+  <div className="candidate-results">{result.candidates?.map((c,i)=><div key={c.id} className="candidate-result"><div><strong>{c.display_name}</strong>{i===0&&<span className="badge">可优先考虑</span>}</div><small>{c.categories.map(k=>categoryNames[k]).join('、')} · 待处理 {c.pending_count} 单 · 处理中 {c.in_progress_count} 单{c.earliest_available ? ` · 最早可安排 ${time(c.earliest_available)}` : ''}</small></div>)}</div>
+  <p className="field-help">按当前待处理与处理中总量排序，实际安排还需你在工单页面确认。</p>
   {onManual&&<button type="button" disabled={disabled} onClick={onManual}>前往报修管理</button>}
  </section>;
 }
